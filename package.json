@@ -1,0 +1,14 @@
+{
+  "name": "tuoicay-mqtt-server",
+  "version": "1.0.0",
+  "description": "Backend Server MQTT va Web dieu khien tuoi cay IoT",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "mqtt": "^5.5.0",
+    "ws": "^8.17.0"
+  }
+}

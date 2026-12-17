@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hệ Thống Tưới Cây IoT - MQTT Server</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --green: #22c55e;
+      --blue: #3b82f6;
+      --red: #ef4444;
+    }
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+    }
+    .container {
+      width: 100%;
+      max-width: 680px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    .badge {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      background: #334155;
+    }
+    .badge.online {
+      background: rgba(34, 197, 94, 0.2);
+      color: var(--green);
+    }
+    .badge.offline {
+      background: rgba(239, 68, 68, 0.2);
+      color: var(--red);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 20px;
+      border: 1px solid #334155;
+    }
+    .label {
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 8px;
+    }
+    .value {
+      font-size: 42px;
+      font-weight: 700;
+    }
+    .sub {
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 8px;
+    }
+    .btn-group {
+      display: flex;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    button {
+      flex: 1;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 15px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    button:active {
+      transform: scale(0.98);
+    }
+    .btn-auto {
+      background: var(--blue);
+      color: white;
+    }
+    .btn-manual {
+      background: #475569;
+      color: white;
+    }
+    .btn-on {
+      background: var(--green);
+      color: #052e16;
+    }
+    .btn-off {
+      background: var(--red);
+      color: white;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h2 style="margin:0">🌱 Tưới Cây IoT (MQTT)</h2>
+      <span id="connBadge" class="badge offline">Đang kết nối...</span>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="label">ĐỘ ẨM ĐẤT HIỆN TẠI</div>
+        <div class="value" id="soilVal">--%</div>
+        <div class="sub">Ngưỡng tự động tưới: <strong id="thrVal">--%</strong></div>
+      </div>
+
+      <div class="card">
+        <div class="label">TRẠNG THÁI MÁY BƠM</div>
+        <div class="value" id="pumpVal" style="color: var(--muted)">OFF</div>
+        <div class="sub">Chế độ hiện tại: <strong id="modeVal">--</strong></div>
+      </div>
+
+      <div class="card">
+        <div class="label">CHẾ ĐỘ VẬN HÀNH</div>
+        <div class="btn-group">
+          <button class="btn-auto" onclick="sendCmd('MODE:1')">AUTO</button>
+          <button class="btn-manual" onclick="sendCmd('MODE:0')">MANUAL</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="label">ĐIỀU KHIỂN BƠM THỦ CÔNG</div>
+        <div class="btn-group">
+          <button class="btn-on" onclick="sendCmd('WATER:1')">BẬT BƠM</button>
+          <button class="btn-off" onclick="sendCmd('WATER:0')">TẮT BƠM</button>
+        </div>
+      </div>
+    </div>
+
+    <p class="sub" style="text-align:center; margin-top:20px" id="lastUpdate">Chưa nhận dữ liệu từ mạch</p>
+  </div>
+
+  <script>
+    const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+    const ws = new WebSocket(proto + location.host);
+
+    function setText(id, text) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    }
+
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ type: 'get_state' }));
+    };
+
+    ws.onmessage = (event) => {
+      const msg = JSON.parse(event.data);
+      if (msg.type === 'state') {
+        const d = msg.data;
+
+        const badge = document.getElementById('connBadge');
+        if (badge) {
+          badge.textContent = d.online ? 'Uno Online' : 'Mất kết nối Uno';
+          badge.className = 'badge ' + (d.online ? 'online' : 'offline');
+        }
+
+        setText('soilVal', d.soil >= 0 ? d.soil + '%' : 'ERR');
+        setText('thrVal', d.thr + '%');
+        setText('modeVal', d.auto ? 'AUTO' : 'MANUAL');
+
+        const pumpEl = document.getElementById('pumpVal');
+        if (pumpEl) {
+          pumpEl.textContent = d.pump ? 'ON' : 'OFF';
+          pumpEl.style.color = d.pump ? '#22c55e' : '#94a3b8';
+        }
+
+        if (d.updatedAt) {
+          setText('lastUpdate', 'Cập nhật lúc: ' + d.updatedAt);
+        }
+      }
+    };
+
+    function sendCmd(command) {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'cmd', command }));
+      }
+    }
+  </script>
+</body>
+</html>
